@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f0f1a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230f0f1a'/><g fill='none' stroke='%23f0a500' stroke-width='4.5' stroke-linecap='round' transform='translate(-2 0)'><path d='M38.5 22.4 A15 15 0 1 0 38.5 41.6'/><path d='M37 14 V19.5 M37 23 V41 M37 44.5 V50'/><path d='M37 14 A18 18 0 0 1 37 50'/></g></svg>">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>CFA.DUO — Modo Simulado</title>
+  <script src="prefs.js"></script>
+  <script src="data-vol1.js"></script>
+  <script src="data-vol2.js"></script>
+  <script src="data-vol3.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0f0f1a; --surface:#1a1a2e; --surface2:#252540;
+      --gold:#f0a500; --gold-dk:#c88000; --blue:#4a9eff;
+      --green:#00d97e; --red:#ff4757; --text:#e8e8f0;
+      --muted:#7878a0; --border:#2a2a48;
+    }
+    html,body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height:100vh; }
+
+    /* ── SCREENS ── */
+    .screen { display:none; min-height:100vh; }
+    .screen.active { display:flex; flex-direction:column; }
+
+    /* ── START SCREEN ── */
+    #startScreen { align-items:center; justify-content:center; padding:32px 24px; text-align:center; }
+    .start-icon { font-size:56px; margin-bottom:16px; }
+    .start-title { font-size:28px; font-weight:800; margin-bottom:8px; }
+    .start-sub { font-size:15px; color:var(--muted); margin-bottom:32px; line-height:1.5; }
+    .chips { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:40px; }
+    .chip {
+      padding:8px 16px; border-radius:20px; border:1.5px solid var(--border);
+      background:var(--surface); font-size:13px; font-weight:600; color:var(--text);
+    }
+    .chip span { margin-right:5px; }
+    .start-btn {
+      width:100%; max-width:320px; padding:18px; border-radius:16px; border:none;
+      background:var(--gold); color:#000; font-size:17px; font-weight:800;
+      cursor:pointer; -webkit-tap-highlight-color:transparent;
+      transition:transform .1s, background .15s;
+    }
+    .start-btn:active { transform:scale(.97); background:var(--gold-dk); }
+
+    /* ── EXAM HEADER ── */
+    .ehdr {
+      display:flex; align-items:center; gap:8px;
+      padding:12px 16px; border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:10; background:var(--bg);
+    }
+    .exit-btn {
+      width:34px; height:34px; border-radius:50%; border:2px solid var(--border);
+      background:none; color:var(--text); font-size:18px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .bubbles { display:flex; gap:3px; flex:1; overflow:hidden; }
+    .bdot {
+      flex:1; height:6px; border-radius:3px; background:var(--border);
+      transition:background .3s;
+    }
+    .bdot.done  { background:var(--gold); }
+    .bdot.bad   { background:var(--red); }
+    .bdot.cur   { background:var(--surface2); transform:scaleY(1.5); }
+    .hdr-right { display:flex; flex-direction:column; align-items:flex-end; flex-shrink:0; }
+    .qcount { font-size:11px; color:var(--muted); }
+    .timer  { font-size:13px; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; }
+
+    /* ── QUESTION BODY ── */
+    .ebody { padding:22px 16px 110px; flex:1; }
+    .qtext { font-size:17px; font-weight:700; line-height:1.6; margin-bottom:22px; }
+
+    /* MCQ */
+    .opts { display:flex; flex-direction:column; gap:10px; }
+    .opt {
+      width:100%; padding:16px; border-radius:14px;
+      border:2px solid var(--border); background:var(--surface);
+      color:var(--text); font-size:15px; font-weight:500; text-align:left;
+      cursor:pointer; transition:border-color .15s, background .15s, transform .1s;
+      -webkit-tap-highlight-color:transparent; line-height:1.4;
+    }
+    .opt:active:not(.dis) { transform:scale(.97); }
+    .opt.ok  { border-color:var(--green); background:rgba(0,217,126,.12); }
+    .opt.bad { border-color:var(--red);   background:rgba(255,71,87,.12); }
+    .opt.dis { pointer-events:none; }
+
+    /* FILL */
+    .fill-wrap { display:flex; flex-direction:column; gap:10px; }
+    .fill-inp {
+      width:100%; padding:16px; border-radius:14px;
+      border:2px solid var(--border); background:var(--surface);
+      color:var(--text); font-size:20px; text-align:center; outline:none;
+      transition:border-color .2s;
+    }
+    .fill-inp:focus { border-color:var(--blue); }
+    .fill-inp.ok  { border-color:var(--green); }
+    .fill-inp.bad { border-color:var(--red); }
+    .fill-sub {
+      padding:16px; border-radius:14px; border:none;
+      background:var(--gold); color:#000; font-size:16px; font-weight:700;
+      cursor:pointer; -webkit-tap-highlight-color:transparent;
+    }
+
+    /* ORDER */
+    .ord-hint { font-size:12px; color:var(--muted); margin-bottom:10px; }
+    .ord-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+    .ord-item {
+      padding:14px 10px; border-radius:14px; border:2px solid var(--border);
+      background:var(--surface); font-size:13px; font-weight:500; text-align:center;
+      cursor:pointer; transition:border-color .15s, background .15s, transform .1s;
+      line-height:1.35; -webkit-tap-highlight-color:transparent;
+    }
+    .ord-item.selected { border-color:var(--gold); background:rgba(240,165,0,.15); transform:scale(.97); }
+    .ord-item.ok  { border-color:var(--green); background:rgba(0,217,126,.12); pointer-events:none; }
+    .ord-item.bad { border-color:var(--red);   background:rgba(255,71,87,.12);  pointer-events:none; }
+    .ord-item.dis { pointer-events:none; }
+    .ord-sequence { display:flex; gap:8px; flex-wrap:wrap; min-height:36px; margin-bottom:10px; }
+    .ord-seq-item {
+      padding:6px 12px; border-radius:8px; background:var(--gold); color:#000;
+      font-size:12px; font-weight:700; cursor:pointer;
+    }
+    .ord-check {
+      padding:16px; border-radius:14px; border:none;
+      background:var(--gold); color:#000; font-size:16px; font-weight:700;
+      cursor:pointer; width:100%; -webkit-tap-highlight-color:transparent;
+    }
+    .ord-check:disabled { background:var(--surface2); color:var(--muted); cursor:default; }
+
+    /* EXPLANATION */
+    .expl {
+      margin-top:18px; padding:16px; border-radius:14px;
+      background:var(--surface); border:1px solid var(--border);
+      font-size:14px; line-height:1.65; color:var(--text); display:none;
+    }
+    .expl.show { display:block; }
+    .expl-label { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
+
+    /* NEXT BUTTON */
+    .next-wrap {
+      position:fixed; bottom:0; left:0; right:0;
+      padding:16px; background:linear-gradient(transparent, var(--bg) 40%);
+    }
+    .next-btn {
+      width:100%; padding:18px; border-radius:16px; border:none;
+      background:var(--gold); color:#000; font-size:17px; font-weight:800;
+      cursor:pointer; -webkit-tap-highlight-color:transparent;
+      transition:transform .1s, background .15s; display:none;
+    }
+    .next-btn.show { display:block; }
+    .next-btn:active { transform:scale(.97); background:var(--gold-dk); }
+
+    /* ── RESULT SCREEN ── */
+    #resultScreen { padding:24px 20px 48px; }
+    .res-header { text-align:center; margin-bottom:28px; }
+    .res-stars { font-size:36px; letter-spacing:4px; margin-bottom:10px; }
+    .res-score { font-size:52px; font-weight:900; color:var(--gold); line-height:1; }
+    .res-pct   { font-size:16px; color:var(--muted); margin-top:4px; }
+    .res-meta  { display:flex; justify-content:center; gap:24px; margin:20px 0; }
+    .res-meta-item { text-align:center; }
+    .res-meta-val  { font-size:20px; font-weight:800; }
+    .res-meta-lbl  { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+    .res-xp { font-size:22px; font-weight:800; color:var(--gold); text-align:center; margin-bottom:28px; }
+    .res-section-title { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:12px; }
+    .vol-breakdown { display:flex; flex-direction:column; gap:8px; margin-bottom:32px; }
+    .vol-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 16px; border-radius:12px; background:var(--surface);
+      border:1px solid var(--border);
+    }
+    .vol-name { font-size:14px; font-weight:600; }
+    .vol-score { font-size:14px; font-weight:700; }
+    .vol-score.good { color:var(--green); }
+    .vol-score.mid  { color:var(--gold); }
+    .vol-score.bad  { color:var(--red); }
+    .back-btn-res {
+      width:100%; padding:18px; border-radius:16px; border:none;
+      background:var(--surface2); color:var(--text); font-size:16px; font-weight:700;
+      cursor:pointer; -webkit-tap-highlight-color:transparent;
+      transition:transform .1s;
+    }
+    .back-btn-res:active { transform:scale(.97); }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     TELA 1: INÍCIO
+════════════════════════════════════════ -->
+<div id="startScreen" class="screen active">
+  <div class="start-icon">⏱️</div>
+  <div class="start-title">Modo Simulado</div>
+  <div class="start-sub">60 questões com distribuição proporcional<br>ao CFA Level 1 real.</div>
+  <div class="chips">
+    <div class="chip"><span>📋</span>60 questões</div>
+    <div class="chip"><span>⏱️</span>Cronômetro</div>
+    <div class="chip"><span>⭐</span>XP conta</div>
+  </div>
+  <button class="start-btn" onclick="startExam()">Começar Simulado</button>
+</div>
+
+<!-- ══════════════════════════════════════
+     TELA 2: QUESTÃO
+════════════════════════════════════════ -->
+<div id="examScreen" class="screen">
+  <header class="ehdr">
+    <button class="exit-btn" onclick="confirmExit()">✕</button>
+    <div class="bubbles" id="bubbles"></div>
+    <div class="hdr-right">
+      <span class="qcount" id="qcount">1/60</span>
+      <span class="timer"  id="timer">0:00</span>
+    </div>
+  </header>
+  <div class="ebody">
+    <div class="qtext" id="qtext"></div>
+    <div id="qbody"></div>
+    <div class="expl" id="expl">
+      <div class="expl-label">Explicação</div>
+      <span id="explText"></span>
+    </div>
+  </div>
+  <div class="next-wrap">
+    <button class="next-btn" id="nextBtn" onclick="nextQuestion()">Próxima →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     TELA 3: RESULTADO
+════════════════════════════════════════ -->
+<div id="resultScreen" class="screen">
+  <div class="res-header">
+    <div class="res-stars" id="resStars"></div>
+    <div class="res-score" id="resScore"></div>
+    <div class="res-pct"   id="resPct"></div>
+  </div>
+  <div class="res-meta">
+    <div class="res-meta-item">
+      <div class="res-meta-val" id="resTime"></div>
+      <div class="res-meta-lbl">Tempo</div>
+    </div>
+    <div class="res-meta-item">
+      <div class="res-meta-val" id="resAcc"></div>
+      <div class="res-meta-lbl">Precisão</div>
+    </div>
+  </div>
+  <div class="res-xp" id="resXP"></div>
+  <div class="res-section-title">Resultado por tópico</div>
+  <div class="vol-breakdown" id="volBreakdown"></div>
+  <button class="back-btn-res" onclick="location.href='index.html'">← Voltar ao início</button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// STORAGE
+// ══════════════════════════════════════════════════
+const ls = {
+  get: k  => { try { const r=localStorage.getItem(k); return r?JSON.parse(r):null; } catch(e){return null;} },
+  set: (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch(e){} }
+};
+
+// ══════════════════════════════════════════════════
+// EXAM DISTRIBUTION (proporcional ao CFA real)
+// ══════════════════════════════════════════════════
+const EXAM_DIST = {
+  vol1:5, vol2:5, vol3:7, vol4:5, vol5:7,
+  vol6:7, vol7:4, vol8:5, vol9:6, vol10:9
+};
+
+const VOL_NAMES = {
+  vol1:'Quantitative Methods', vol2:'Economics',
+  vol3:'Financial Statement Analysis', vol4:'Corporate Issuers',
+  vol5:'Equity Investments', vol6:'Fixed Income',
+  vol7:'Derivatives', vol8:'Alternative Investments',
+  vol9:'Portfolio Management', vol10:'Ethics & Prof. Standards'
+};
+
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let Qs       = [];      // [{...question, _vol}]
+let cur      = 0;
+let nCorrect = 0;
+let answered = false;
+let wrongIds = new Set();
+let newCards = [];
+let timerSec = 0;
+let timerInt = null;
+let volStats = {};      // { vol1:{correct:0, total:0}, ... }
+
+// ══════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function fmtTime(s) {
+  const h = Math.floor(s/3600);
+  const m = Math.floor((s%3600)/60);
+  const ss = s%60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+  return `${m}:${String(ss).padStart(2,'0')}`;
+}
+
+// ══════════════════════════════════════════════════
+// BUILD QUESTION POOL
+// ══════════════════════════════════════════════════
+function buildPool() {
+  const pool = [];
+  for (const [volId, count] of Object.entries(EXAM_DIST)) {
+    const data = window.CFA_DATA && window.CFA_DATA[volId];
+    if (!data) continue;
+    let allQ = [];
+    for (const lesson of data.lessons) allQ = allQ.concat(lesson.questions);
+    const picked = shuffle(allQ).slice(0, count);
+    picked.forEach(q => pool.push({...q, _vol: volId}));
+    volStats[volId] = { correct:0, total:count, name: VOL_NAMES[volId] };
+  }
+  return shuffle(pool);
+}
+
+// ══════════════════════════════════════════════════
+// START
+// ══════════════════════════════════════════════════
+function startExam() {
+  Qs = buildPool();
+  cur = 0; nCorrect = 0; answered = false;
+  wrongIds = new Set(); newCards = [];
+
+  showScreen('examScreen');
+  initBubbles();
+  renderQuestion();
+
+  timerSec = 0;
+  timerInt = setInterval(() => {
+    timerSec++;
+    document.getElementById('timer').textContent = fmtTime(timerSec);
+  }, 1000);
+}
+
+// ══════════════════════════════════════════════════
+// SCREENS
+// ══════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════
+// BUBBLES
+// ══════════════════════════════════════════════════
+function initBubbles() {
+  const el = document.getElementById('bubbles');
+  el.innerHTML = '';
+  Qs.forEach((_,i) => {
+    const d = document.createElement('div');
+    d.className = 'bdot' + (i===0?' cur':'');
+    d.id = 'b'+i;
+    el.appendChild(d);
+  });
+}
+
+function updateBubble(idx, cls) {
+  const b = document.getElementById('b'+idx);
+  if (b) b.className = 'bdot ' + cls;
+  const next = document.getElementById('b'+(idx+1));
+  if (next) next.className = 'bdot cur';
+}
+
+// ══════════════════════════════════════════════════
+// RENDER QUESTION
+// ══════════════════════════════════════════════════
+function renderQuestion() {
+  const q = Qs[cur];
+  answered = false;
+  document.getElementById('qtext').textContent = q.text;
+  document.getElementById('qcount').textContent = `${cur+1}/60`;
+  document.getElementById('expl').classList.remove('show');
+  document.getElementById('nextBtn').classList.remove('show');
+
+  const body = document.getElementById('qbody');
+  body.innerHTML = '';
+
+  if (q.type === 'mcq') renderMCQ(q, body);
+  else if (q.type === 'fill') renderFill(q, body);
+  else if (q.type === 'order') renderOrder(q, body);
+}
+
+// ── MCQ ──
+function renderMCQ(q, body) {
+  const wrap = document.createElement('div');
+  wrap.className = 'opts';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.textContent = opt;
+    btn.onclick = () => {
+      if (answered) return;
+      answered = true;
+      const ok = (i === q.correct);
+      markAnswer(ok, q);
+      wrap.querySelectorAll('.opt').forEach((b,j) => {
+        b.classList.add('dis');
+        if (j === q.correct) b.classList.add('ok');
+        else if (j === i && !ok) b.classList.add('bad');
+      });
+      showExpl(q.explanation);
+    };
+    wrap.appendChild(btn);
+  });
+  body.appendChild(wrap);
+}
+
+// ── FILL ──
+function renderFill(q, body) {
+  const wrap = document.createElement('div');
+  wrap.className = 'fill-wrap';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'fill-inp';
+  inp.placeholder = 'Digite sua resposta';
+  inp.inputMode = 'decimal';
+  const sub = document.createElement('button');
+  sub.className = 'fill-sub'; sub.textContent = 'Confirmar';
+  sub.onclick = () => {
+    if (answered) return;
+    answered = true;
+    const ok = inp.value.trim().replace(',','.') === String(q.correct).replace(',','.');
+    inp.classList.add(ok ? 'ok' : 'bad');
+    inp.disabled = true; sub.disabled = true;
+    markAnswer(ok, q);
+    showExpl(`Resposta correta: ${q.correct}. ${q.explanation}`);
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') sub.click(); });
+  wrap.appendChild(inp); wrap.appendChild(sub);
+  body.appendChild(wrap);
+}
+
+// ── ORDER ──
+function renderOrder(q, body) {
+  let seq = []; // indices picked so far
+  const wrap = document.createElement('div');
+
+  const hint = document.createElement('div');
+  hint.className = 'ord-hint'; hint.textContent = 'Toque nos itens na ordem correta.';
+  wrap.appendChild(hint);
+
+  const seqEl = document.createElement('div');
+  seqEl.className = 'ord-sequence';
+  wrap.appendChild(seqEl);
+
+  const grid = document.createElement('div');
+  grid.className = 'ord-grid';
+
+  const items = q.items.map((text, i) => {
+    const el = document.createElement('div');
+    el.className = 'ord-item'; el.textContent = text;
+    el.onclick = () => {
+      if (answered || el.classList.contains('selected')) return;
+      seq.push(i); el.classList.add('selected');
+      const chip = document.createElement('div');
+      chip.className = 'ord-seq-item'; chip.textContent = seq.length;
+      chip.onclick = () => {
+        // undo last if it's this one
+        const pos = seq.lastIndexOf(i);
+        if (pos === seq.length-1) {
+          seq.pop(); chip.remove(); el.classList.remove('selected');
+        }
+      };
+      seqEl.appendChild(chip);
+      checkBtn.disabled = (seq.length !== q.items.length);
+    };
+    grid.appendChild(el);
+    return el;
+  });
+
+  wrap.appendChild(grid);
+
+  const checkBtn = document.createElement('button');
+  checkBtn.className = 'ord-check'; checkBtn.textContent = 'Verificar';
+  checkBtn.disabled = true;
+  checkBtn.onclick = () => {
+    if (answered) return;
+    answered = true;
+    const ok = seq.every((v,i) => v === q.correctOrder[i]);
+    items.forEach((el,i) => {
+      const pos = seq.indexOf(i);
+      const expected = q.correctOrder.indexOf(i);
+      el.classList.remove('selected');
+      el.classList.add(pos === expected ? 'ok' : 'bad');
+      el.classList.add('dis');
+    });
+    checkBtn.disabled = true;
+    markAnswer(ok, q);
+    showExpl(q.explanation);
+  };
+  wrap.appendChild(checkBtn);
+  body.appendChild(wrap);
+}
+
+// ══════════════════════════════════════════════════
+// MARK ANSWER
+// ══════════════════════════════════════════════════
+function markAnswer(ok, q) {
+  if (ok) {
+    nCorrect++;
+    volStats[q._vol].correct++;
+    updateBubble(cur, 'done');
+  } else {
+    wrongIds.add(q.id);
+    updateBubble(cur, 'bad');
+    newCards.push({ id: q.id+'_exam_'+Date.now(), front: q.text, back: q.explanation||'', due: Date.now(), interval:1, ef:2.5, reps:0 });
+  }
+}
+
+// ══════════════════════════════════════════════════
+// EXPLANATION
+// ══════════════════════════════════════════════════
+function showExpl(text) {
+  const el = document.getElementById('expl');
+  document.getElementById('explText').textContent = text;
+  el.classList.add('show');
+  document.getElementById('nextBtn').classList.add('show');
+  document.getElementById('nextBtn').textContent = cur < Qs.length-1 ? 'Próxima →' : 'Ver Resultado';
+}
+
+// ══════════════════════════════════════════════════
+// NEXT QUESTION
+// ══════════════════════════════════════════════════
+function nextQuestion() {
+  cur++;
+  if (cur >= Qs.length) {
+    finishExam();
+  } else {
+    renderQuestion();
+    window.scrollTo(0,0);
+  }
+}
+
+// ══════════════════════════════════════════════════
+// FINISH EXAM
+// ══════════════════════════════════════════════════
+function finishExam() {
+  clearInterval(timerInt);
+  saveProgress();
+  showResults();
+}
+
+// ══════════════════════════════════════════════════
+// SAVE PROGRESS
+// ══════════════════════════════════════════════════
+function saveProgress() {
+  const total = Qs.length;
+  const xpEarned = nCorrect * 15;
+
+  // cfa_state
+  const state = ls.get('cfa_state') || { streak:{count:0,lastDate:null,best:0}, xp:{total:0}, progress:{}, achv:[] };
+  state.xp = state.xp || {total:0};
+  state.xp.total = (state.xp.total||0) + xpEarned;
+
+  // streak
+  const today = new Date().toISOString().slice(0,10);
+  const sk = state.streak || {count:0, lastDate:null, best:0};
+  if (sk.lastDate === today) { /* already streaked today */ }
+  else if (sk.lastDate === new Date(Date.now()-86400000).toISOString().slice(0,10)) {
+    sk.count++; sk.lastDate = today;
+  } else {
+    sk.count = 1; sk.lastDate = today;
+  }
+  sk.best = Math.max(sk.best||0, sk.count);
+  state.streak = sk;
+
+  // per-volume progress
+  state.progress = state.progress || {};
+  for (const [volId, stat] of Object.entries(volStats)) {
+    if (!state.progress[volId]) state.progress[volId] = { completed:[], stars:{}, correct:0, answered:0 };
+    const p = state.progress[volId];
+    p.correct  = (p.correct||0)  + stat.correct;
+    p.answered = (p.answered||0) + stat.total;
+  }
+  ls.set('cfa_state', state);
+
+  // cfa_log
+  const log = ls.get('cfa_log') || {};
+  if (!log[today]) log[today] = {xp:0, lessons:0, correct:0, total:0, reviews:0};
+  log[today].xp      += xpEarned;
+  log[today].correct += nCorrect;
+  log[today].total   += total;
+  ls.set('cfa_log', log);
+
+  // cfa_flashcards (erros viram cartões)
+  if (newCards.length) {
+    const cards = ls.get('cfa_flashcards') || [];
+    const existingIds = new Set(cards.map(c=>c.id));
+    newCards.forEach(c => { if (!existingIds.has(c.id)) cards.push(c); });
+    ls.set('cfa_flashcards', cards);
+  }
+}
+
+// ══════════════════════════════════════════════════
+// SHOW RESULTS
+// ══════════════════════════════════════════════════
+function showResults() {
+  const total = Qs.length;
+  const pct   = nCorrect / total;
+  const stars = pct >= .8 ? 3 : pct >= .6 ? 2 : 1;
+  const xpEarned = nCorrect * 15;
+
+  document.getElementById('resStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3-stars);
+  document.getElementById('resScore').textContent = `${nCorrect}/${total}`;
+  document.getElementById('resPct').textContent   = `${Math.round(pct*100)}% de acerto`;
+  document.getElementById('resTime').textContent  = fmtTime(timerSec);
+  document.getElementById('resAcc').textContent   = `${Math.round(pct*100)}%`;
+  document.getElementById('resXP').textContent    = `+${xpEarned} XP`;
+
+  // Volume breakdown
+  const bd = document.getElementById('volBreakdown');
+  bd.innerHTML = '';
+  for (const [volId, stat] of Object.entries(volStats)) {
+    const row = document.createElement('div');
+    row.className = 'vol-row';
+    const ratio = stat.correct / stat.total;
+    const cls   = ratio >= .8 ? 'good' : ratio >= .6 ? 'mid' : 'bad';
+    row.innerHTML = `
+      <span class="vol-name">${stat.name}</span>
+      <span class="vol-score ${cls}">${stat.correct}/${stat.total}</span>
+    `;
+    bd.appendChild(row);
+  }
+
+  showScreen('resultScreen');
+  window.scrollTo(0,0);
+}
+
+// ══════════════════════════════════════════════════
+// EXIT CONFIRMATION
+// ══════════════════════════════════════════════════
+function confirmExit() {
+  if (confirm('Sair do simulado? Seu progresso será perdido.')) {
+    clearInterval(timerInt);
+    location.href = 'index.html';
+  }
+}
+</script>
+</body>
+</html>

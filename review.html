@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f0f1a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230f0f1a'/><g fill='none' stroke='%23f0a500' stroke-width='4.5' stroke-linecap='round' transform='translate(-2 0)'><path d='M38.5 22.4 A15 15 0 1 0 38.5 41.6'/><path d='M37 14 V19.5 M37 23 V41 M37 44.5 V50'/><path d='M37 14 A18 18 0 0 1 37 50'/></g></svg>">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>CFA.DUO — Revisão</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0f0f1a; --surface:#1a1a2e; --surface2:#252540;
+      --gold:#f0a500; --gold-dk:#c88000; --blue:#4a9eff;
+      --green:#00d97e; --red:#ff4757; --text:#e8e8f0;
+      --muted:#7878a0; --border:#2a2a48;
+    }
+    html,body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+    /* ── HEADER ── */
+    .rhdr {
+      display:flex; align-items:center; gap:12px;
+      padding:12px 16px; border-bottom:1px solid var(--border);
+      position:sticky; top:0; z-index:10; background:var(--bg);
+    }
+    .back-btn {
+      width:34px; height:34px; border-radius:50%; border:2px solid var(--border);
+      background:none; color:var(--text); font-size:16px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .hdr-info { flex:1; }
+    .hdr-title { font-size:14px; font-weight:700; }
+    .hdr-sub   { font-size:11px; color:var(--muted); margin-top:1px; }
+    .prog-bar  { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+    .prog-fill { height:100%; background:linear-gradient(90deg,var(--gold-dk),var(--gold)); border-radius:3px; transition:width .4s ease; }
+
+    /* ── EMPTY STATE ── */
+    #emptyScreen {
+      display:none; flex-direction:column; align-items:center; justify-content:center;
+      min-height:80vh; padding:30px 24px; text-align:center;
+    }
+    #emptyScreen.show { display:flex; }
+    .empty-emoji { font-size:72px; margin-bottom:16px; }
+    .empty-title { font-size:22px; font-weight:800; margin-bottom:8px; }
+    .empty-sub   { font-size:15px; color:var(--muted); line-height:1.6; margin-bottom:28px; }
+    .next-info   { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 20px; font-size:13px; color:var(--muted); margin-bottom:24px; }
+    .next-info span { color:var(--gold); font-weight:700; }
+
+    /* ── REVIEW SCREEN ── */
+    #reviewScreen { display:none; padding:20px 16px 100px; }
+    #reviewScreen.show { display:block; }
+
+    /* card flip */
+    .card-scene { width:100%; perspective:1100px; margin-bottom:20px; }
+    .card-inner {
+      width:100%; min-height:220px;
+      position:relative; transform-style:preserve-3d;
+      transition:transform .55s cubic-bezier(.4,0,.2,1);
+    }
+    .card-inner.flipped { transform:rotateY(180deg); }
+    .card-face {
+      position:absolute; inset:0;
+      backface-visibility:hidden; -webkit-backface-visibility:hidden;
+      border-radius:18px; padding:24px;
+      display:flex; flex-direction:column;
+    }
+    .card-front {
+      background:var(--surface); border:2px solid var(--border);
+      justify-content:space-between;
+    }
+    .card-back {
+      background:linear-gradient(135deg,#1a2a1a,var(--surface));
+      border:2px solid var(--gold);
+      transform:rotateY(180deg);
+    }
+    .card-label {
+      font-size:10px; font-weight:700; text-transform:uppercase;
+      letter-spacing:.8px; margin-bottom:14px;
+    }
+    .card-label.front { color:var(--blue); }
+    .card-label.back  { color:var(--gold); }
+    .card-question { font-size:16px; font-weight:700; line-height:1.6; color:var(--text); flex:1; }
+    .card-tap-hint { font-size:11px; color:var(--muted); text-align:center; margin-top:12px; }
+    .card-answer   { font-size:20px; font-weight:800; color:var(--gold); line-height:1.4; margin-bottom:14px; }
+    .card-divider  { height:1px; background:var(--border); margin-bottom:14px; }
+    .card-exp-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin-bottom:6px; }
+    .card-exp      { font-size:13px; color:var(--text); line-height:1.6; }
+
+    /* static height for flip to work */
+    .card-scene { min-height:220px; }
+    .card-front, .card-back { min-height:220px; position:relative; } /* override absolute for sizing */
+    .card-front { position:relative; }
+    .card-back  { position:absolute; top:0; left:0; right:0; }
+
+    /* ── REVEAL BUTTON ── */
+    .reveal-btn {
+      width:100%; padding:17px; border-radius:16px; border:none;
+      background:var(--surface2); border:2px solid var(--border);
+      color:var(--text); font-size:17px; font-weight:700;
+      cursor:pointer; margin-bottom:12px; -webkit-tap-highlight-color:transparent;
+      transition:background .15s, border-color .15s;
+    }
+    .reveal-btn:active { background:var(--border); }
+
+    /* ── RATING BUTTONS ── */
+    .ratings { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .rating-btn {
+      padding:16px 8px; border-radius:14px; border:2px solid; cursor:pointer;
+      font-size:13px; font-weight:700; text-align:center; line-height:1.3;
+      -webkit-tap-highlight-color:transparent; transition:opacity .15s, transform .1s;
+      background:none;
+    }
+    .rating-btn:active { transform:scale(.95); opacity:.8; }
+    .rating-hard { border-color:var(--red);   color:var(--red); }
+    .rating-ok   { border-color:var(--blue);  color:var(--blue); }
+    .rating-easy { border-color:var(--green); color:var(--green); }
+
+    .rating-hint { font-size:10px; color:var(--muted); display:block; margin-top:3px; font-weight:400; }
+
+    /* continue btn (fixed) */
+    .cont-wrap {
+      position:fixed; bottom:0; left:0; right:0;
+      padding:14px 16px;
+      padding-bottom:max(14px,calc(14px + env(safe-area-inset-bottom)));
+      background:linear-gradient(transparent,var(--bg) 35%);
+    }
+    .cont-btn {
+      width:100%; padding:17px; border-radius:16px; border:none;
+      background:var(--gold); color:#000; font-size:17px; font-weight:800;
+      cursor:pointer; display:none; -webkit-tap-highlight-color:transparent;
+    }
+    .cont-btn.show { display:block; }
+
+    /* ── COMPLETION SCREEN ── */
+    #doneScreen {
+      display:none; flex-direction:column; align-items:center; justify-content:center;
+      min-height:100vh; padding:30px 20px; text-align:center;
+    }
+    #doneScreen.show { display:flex; }
+    .done-emoji { font-size:72px; margin-bottom:12px; }
+    .done-title { font-size:26px; font-weight:900; margin-bottom:6px; }
+    .done-sub   { font-size:14px; color:var(--muted); margin-bottom:24px; }
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; width:100%; margin-bottom:24px; }
+    .stat-box   { background:var(--surface); border-radius:14px; padding:14px; }
+    .stat-num   { font-size:28px; font-weight:900; }
+    .stat-lbl   { font-size:11px; color:var(--muted); margin-top:2px; }
+    .stat-box.hard .stat-num { color:var(--red); }
+    .stat-box.ok   .stat-num { color:var(--blue); }
+    .stat-box.easy .stat-num { color:var(--green); }
+    .done-btns  { width:100%; display:flex; flex-direction:column; gap:10px; }
+    .btn-p { padding:17px; border-radius:16px; border:none; background:var(--gold); color:#000; font-size:17px; font-weight:800; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .btn-s { padding:15px; border-radius:16px; border:2px solid var(--border); background:none; color:var(--text); font-size:15px; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+
+    /* ── FINLEY ── */
+    .fin-wrap { position:fixed; bottom:80px; right:14px; z-index:50; pointer-events:none; }
+    @keyframes fin-bob   { 0%,100%{transform:translateY(0)}    50%{transform:translateY(-7px)} }
+    @keyframes fin-dance { 0%,100%{transform:rotate(0) translateY(0)} 25%{transform:rotate(-10deg) translateY(-4px)} 75%{transform:rotate(10deg) translateY(-4px)} }
+    .fin-bob   { animation:fin-bob   3s ease-in-out infinite; }
+    .fin-dance { animation:fin-dance .8s ease-in-out infinite; }
+
+    /* confetti */
+    @keyframes confetti-fall { to { transform:translateY(110vh) rotate(720deg); opacity:0; } }
+  </style>
+  <script src="prefs.js"></script>
+</head>
+<body>
+
+<!-- HEADER (shared) -->
+<header class="rhdr" id="rhdr">
+  <button class="back-btn" onclick="goHome()">←</button>
+  <div class="hdr-info">
+    <div class="hdr-title">Revisão de Flashcards</div>
+    <div class="hdr-sub" id="hdrSub">Carregando...</div>
+  </div>
+  <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+</header>
+
+<!-- EMPTY STATE -->
+<div id="emptyScreen">
+  <div class="empty-emoji">🎉</div>
+  <div class="empty-title">Tudo em dia!</div>
+  <div class="empty-sub">Você não tem flashcards para revisar agora. Continue fazendo lições para gerar novos cartões.</div>
+  <div class="next-info" id="nextInfo">Próxima revisão: <span id="nextDate">–</span></div>
+  <button class="btn-p" onclick="goHome()">← Voltar ao Mapa</button>
+</div>
+
+<!-- REVIEW SCREEN -->
+<div id="reviewScreen">
+  <!-- Card -->
+  <div class="card-scene" id="cardScene" onclick="revealCard()">
+    <div class="card-inner" id="cardInner">
+      <!-- FRONT -->
+      <div class="card-face card-front" id="cardFront">
+        <div class="card-label front">📖 Frente</div>
+        <div class="card-question" id="cardQ">...</div>
+        <div class="card-tap-hint">Toque para revelar a resposta</div>
+      </div>
+      <!-- BACK -->
+      <div class="card-face card-back" id="cardBack">
+        <div class="card-label back">✓ Resposta</div>
+        <div class="card-answer" id="cardAns">...</div>
+        <div class="card-divider"></div>
+        <div class="card-exp-label">Explicação</div>
+        <div class="card-exp" id="cardExp">...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reveal button (shown before flip) -->
+  <button class="reveal-btn" id="revealBtn" onclick="revealCard()">👁 Revelar Resposta</button>
+
+  <!-- Rating buttons (shown after flip) -->
+  <div class="ratings" id="ratingBtns" style="display:none">
+    <button class="rating-btn rating-hard" onclick="rate('hard')">
+      😓 Difícil<span class="rating-hint">+1 dia</span>
+    </button>
+    <button class="rating-btn rating-ok" onclick="rate('ok')">
+      🙂 Ok<span class="rating-hint">+4 dias</span>
+    </button>
+    <button class="rating-btn rating-easy" onclick="rate('easy')">
+      😄 Fácil<span class="rating-hint">+7 dias</span>
+    </button>
+  </div>
+</div>
+
+<!-- DONE SCREEN -->
+<div id="doneScreen">
+  <div class="done-emoji" id="doneEmoji">🏆</div>
+  <div class="done-title">Revisão Completa!</div>
+  <div class="done-sub" id="doneSub">Sessão de hoje concluída.</div>
+  <div class="stats-grid">
+    <div class="stat-box hard"><div class="stat-num" id="statHard">0</div><div class="stat-lbl">Difícil</div></div>
+    <div class="stat-box ok">  <div class="stat-num" id="statOk">0</div>  <div class="stat-lbl">Ok</div></div>
+    <div class="stat-box easy"><div class="stat-num" id="statEasy">0</div><div class="stat-lbl">Fácil</div></div>
+  </div>
+  <div class="done-btns">
+    <button class="btn-p" onclick="goHome()">← Voltar ao Mapa</button>
+  </div>
+</div>
+
+<!-- FINLEY -->
+<div class="fin-wrap" id="finWrap">
+  <svg id="finSVG" class="fin-bob" width="58" height="58" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="50" cy="95" rx="20" ry="4" fill="rgba(0,0,0,.22)"/>
+    <ellipse cx="50" cy="73" rx="24" ry="20" fill="#6b3a2a"/>
+    <ellipse cx="50" cy="55" rx="12" ry="8.5" fill="#7a4433"/>
+    <circle  cx="50" cy="40" r="24" fill="#7a4433"/>
+    <path d="M31 23 Q19 5 29 19" fill="var(--gold)" stroke="var(--gold-dk)" stroke-width="1.5"/>
+    <path d="M69 23 Q81 5 71 19" fill="var(--gold)" stroke="var(--gold-dk)" stroke-width="1.5"/>
+    <ellipse cx="27" cy="36" rx="6.5" ry="8" fill="#6b3a2a"/>
+    <ellipse cx="27" cy="36" rx="3.8" ry="5.2" fill="#c17a6a"/>
+    <ellipse cx="73" cy="36" rx="6.5" ry="8" fill="#6b3a2a"/>
+    <ellipse cx="73" cy="36" rx="3.8" ry="5.2" fill="#c17a6a"/>
+    <circle cx="40" cy="37" r="7" fill="white"/>
+    <circle cx="60" cy="37" r="7" fill="white"/>
+    <circle cx="41" cy="38" r="4.2" fill="#1a1a2e"/>
+    <circle cx="61" cy="38" r="4.2" fill="#1a1a2e"/>
+    <circle cx="43" cy="36" r="1.6" fill="white"/>
+    <circle cx="63" cy="36" r="1.6" fill="white"/>
+    <ellipse cx="50" cy="50" rx="11" ry="7" fill="#c17a6a"/>
+    <circle cx="45.5" cy="51" r="2.1" fill="#7a3b1e"/>
+    <circle cx="54.5" cy="51" r="2.1" fill="#7a3b1e"/>
+    <path d="M44 47 Q50 53 56 47" fill="none" stroke="#7a3b1e" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="50" cy="54" rx="5" ry="2.5" fill="none" stroke="var(--gold)" stroke-width="1.8"/>
+    <rect x="37" y="65" width="26" height="15" rx="4" fill="var(--gold)"/>
+    <text x="50" y="75.5" text-anchor="middle" font-size="7" font-weight="bold" fill="#0f0f1a" font-family="sans-serif">CFA</text>
+  </svg>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// STORAGE
+// ══════════════════════════════════════════════
+const ls = {
+  get: k  => { try { const r=localStorage.getItem(k); return r?JSON.parse(r):null; } catch(e){return null;} },
+  set: (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch(e){} }
+};
+
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function addDays(n) {
+  const d = new Date(); d.setDate(d.getDate()+n);
+  return d.toISOString().slice(0,10);
+}
+
+// ══════════════════════════════════════════════
+// SM-2 (simplified)
+// ══════════════════════════════════════════════
+function applyRating(card, rating) {
+  let { interval=1, ease=2.5, reviewCount=0 } = card;
+  if (rating === 'hard') {
+    interval = 1;
+    ease = Math.max(1.3, ease - 0.2);
+  } else if (rating === 'ok') {
+    interval = reviewCount === 0 ? 4 : Math.max(4, Math.round(interval * ease));
+    // ease unchanged
+  } else { // easy
+    interval = reviewCount === 0 ? 7 : Math.max(7, Math.round(interval * ease * 1.3));
+    ease = Math.min(2.8, ease + 0.1);
+  }
+  return { ...card, interval, ease, reviewCount: reviewCount+1, nextReview: addDays(interval) };
+}
+
+// ══════════════════════════════════════════════
+// SESSION STATE
+// ══════════════════════════════════════════════
+const MAX_SESSION = 20;
+let allCards   = [];
+let dueCards   = [];
+let session    = [];    // cards for this session (up to 20)
+let cur        = 0;
+let revealed   = false;
+let stats      = { hard:0, ok:0, easy:0 };
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+function init() {
+  allCards  = ls.get('cfa_flashcards') || [];
+  const today = todayStr();
+  dueCards  = allCards.filter(c => !c.nextReview || c.nextReview <= today);
+  session   = dueCards.slice(0, MAX_SESSION);
+
+  if (session.length === 0) {
+    showEmpty();
+    return;
+  }
+  document.getElementById('hdrSub').textContent = `${session.length} cartão${session.length>1?'ões':''} para revisar`;
+  document.getElementById('reviewScreen').classList.add('show');
+  showCard(0);
+}
+
+// ══════════════════════════════════════════════
+// EMPTY STATE
+// ══════════════════════════════════════════════
+function showEmpty() {
+  document.getElementById('emptyScreen').classList.add('show');
+  document.getElementById('finWrap').style.display = 'none';
+  // find next scheduled card
+  const future = allCards.filter(c => c.nextReview > todayStr())
+    .map(c => c.nextReview).sort();
+  if (future.length) {
+    const next = future[0];
+    const diff = Math.ceil((new Date(next)-new Date(todayStr()))/86400000);
+    document.getElementById('nextDate').textContent = diff===1?'amanhã':`em ${diff} dias`;
+  } else if (allCards.length === 0) {
+    document.getElementById('nextInfo').textContent = 'Complete lições para gerar flashcards!';
+  }
+}
+
+// ══════════════════════════════════════════════
+// CARD DISPLAY
+// ══════════════════════════════════════════════
+function showCard(idx) {
+  cur = idx;
+  revealed = false;
+
+  const card = session[idx];
+  const pct  = (idx / session.length) * 100;
+
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('hdrSub').textContent   = `${idx+1} / ${session.length}`;
+
+  // parse front/back
+  document.getElementById('cardQ').textContent = card.front;
+  const parts = (card.back || '').split('\n\n');
+  document.getElementById('cardAns').textContent = parts[0] || '';
+  document.getElementById('cardExp').textContent = parts.slice(1).join('\n\n') || '–';
+
+  // reset flip state
+  document.getElementById('cardInner').classList.remove('flipped');
+  document.getElementById('revealBtn').style.display   = 'block';
+  document.getElementById('ratingBtns').style.display  = 'none';
+  document.getElementById('cardScene').style.cursor    = 'pointer';
+
+  // scroll to top
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+function revealCard() {
+  if (revealed) return;
+  revealed = true;
+  document.getElementById('cardInner').classList.add('flipped');
+  document.getElementById('cardScene').style.cursor   = 'default';
+  setTimeout(() => {
+    document.getElementById('revealBtn').style.display  = 'none';
+    document.getElementById('ratingBtns').style.display = 'grid';
+  }, 300);
+}
+
+// ══════════════════════════════════════════════
+// RATING
+// ══════════════════════════════════════════════
+function rate(rating) {
+  if (!revealed) return;
+  stats[rating]++;
+
+  // update the card in allCards
+  const card    = session[cur];
+  const updated = applyRating(card, rating);
+  const globalIdx = allCards.findIndex(c => c.id === card.id);
+  if (globalIdx !== -1) allCards[globalIdx] = updated;
+  else allCards.push(updated);
+  ls.set('cfa_flashcards', allCards);
+
+  const next = cur + 1;
+  if (next >= session.length) showDone();
+  else showCard(next);
+}
+
+// ══════════════════════════════════════════════
+// DONE SCREEN
+// ══════════════════════════════════════════════
+function showDone() {
+  document.getElementById('reviewScreen').classList.remove('show');
+  document.getElementById('finWrap').style.display = 'none';
+
+  document.getElementById('statHard').textContent = stats.hard;
+  document.getElementById('statOk').textContent   = stats.ok;
+  document.getElementById('statEasy').textContent = stats.easy;
+
+  const total = stats.hard + stats.ok + stats.easy;
+  const easyPct = total ? Math.round((stats.easy / total)*100) : 0;
+
+  // log review activity to daily log (powers heatmap)
+  if (total) {
+    const today = todayStr();
+    const log = ls.get('cfa_log') || {};
+    const d = log[today] || { xp:0, lessons:0, correct:0, total:0, reviews:0 };
+    d.reviews = (d.reviews||0) + total;
+    log[today] = d;
+    ls.set('cfa_log', log);
+  }
+  document.getElementById('doneEmoji').textContent = easyPct >= 70 ? '🏆' : easyPct >= 40 ? '💪' : '📚';
+  document.getElementById('doneSub').textContent   =
+    easyPct >= 70 ? 'Excelente retenção! Você está dominando o material.' :
+    easyPct >= 40 ? 'Bom trabalho! Continue revisando os cartões difíceis.' :
+    'Continue praticando — a repetição constrói memória duradoura.';
+
+  document.getElementById('doneScreen').classList.add('show');
+  confetti();
+}
+
+// ══════════════════════════════════════════════
+// CONFETTI
+// ══════════════════════════════════════════════
+function confetti() {
+  const colors = ['#f0a500','#4a9eff','#00d97e','#ff4757','#fff'];
+  for (let i=0; i<22; i++) {
+    setTimeout(() => {
+      const p = document.createElement('div');
+      const dur = .9 + Math.random()*.8;
+      Object.assign(p.style,{
+        position:'fixed', width:'9px', height:'9px', borderRadius:'2px',
+        background: colors[Math.floor(Math.random()*colors.length)],
+        left: Math.random()*100+'vw', top:'-10px', zIndex:'999', pointerEvents:'none',
+        transition:`transform ${dur}s ease-in, opacity ${dur}s ease-in`,
+      });
+      document.body.appendChild(p);
+      requestAnimationFrame(() => {
+        p.style.transform = `translateY(${65+Math.random()*45}vh) rotate(${Math.random()*360}deg)`;
+        p.style.opacity = '0';
+      });
+      setTimeout(() => p.remove(), dur*1000+100);
+    }, i*70);
+  }
+}
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function goHome() { location.href = 'index.html'; }
+
+// swipe right on card to go back
+let touchX = 0;
+document.getElementById('cardScene').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, {passive:true});
+document.getElementById('cardScene').addEventListener('touchend', e => {
+  if (!revealed && e.changedTouches[0].clientX - touchX < -50) revealCard();
+}, {passive:true});
+
+// ══════════════════════════════════════════════
+// START
+// ══════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>

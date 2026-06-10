@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- CFA.DUO — monograma C+D entrelaçado -->
+  <g fill="none" stroke="#f0a500" stroke-width="3.5" stroke-linecap="round" transform="translate(-2 0)">
+    <path d="M38.5 22.4 A15 15 0 1 0 38.5 41.6"/>
+    <path d="M37 14 V19.5 M37 23 V41 M37 44.5 V50"/>
+    <path d="M37 14 A18 18 0 0 1 37 50"/>
+  </g>
+</svg>

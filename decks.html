@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f0f1a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230f0f1a'/><g fill='none' stroke='%23f0a500' stroke-width='4.5' stroke-linecap='round' transform='translate(-2 0)'><path d='M38.5 22.4 A15 15 0 1 0 38.5 41.6'/><path d='M37 14 V19.5 M37 23 V41 M37 44.5 V50'/><path d='M37 14 A18 18 0 0 1 37 50'/></g></svg>">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>Flashcards · CFA.DUO</title>
+  <style>
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --bg:#0f0f1a; --surface:#1a1a2e; --surface2:#252540;
+      --gold:#f0a500; --gold-dk:#c88000; --blue:#4a9eff;
+      --green:#00d97e; --red:#ff4757; --text:#e8e8f0; --muted:#7878a0; --border:#2a2a48;
+    }
+    html, body { background:var(--bg); color:var(--text); min-height:100vh;
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; overflow-x:hidden; }
+
+    .header {
+      position:sticky; top:0; z-index:10; background:var(--bg);
+      border-bottom:1px solid var(--border); padding:12px 14px;
+      display:flex; align-items:center; gap:10px;
+    }
+    .back { font-size:30px; line-height:1; background:none; border:none; color:var(--text); cursor:pointer; padding:0 6px; -webkit-tap-highlight-color:transparent; }
+    .h-title { font-size:18px; font-weight:800; }
+    .h-sub { font-size:12px; color:var(--muted); margin-top:1px; }
+
+    /* ── DECK LIST ── */
+    .list { padding:14px; display:flex; flex-direction:column; gap:12px; padding-bottom:40px; }
+    .deck {
+      display:flex; align-items:center; gap:14px;
+      background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px;
+    }
+    .deck.locked { opacity:.5; }
+    .deck-icon { width:48px; height:48px; border-radius:14px; background:var(--surface2);
+      display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0; }
+    .deck-body { flex:1; min-width:0; }
+    .deck-title { font-size:15px; font-weight:700; }
+    .deck-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+    .deck-actions { display:flex; gap:8px; flex-shrink:0; }
+    .btn {
+      border:1px solid var(--border); background:var(--surface2); color:var(--text);
+      border-radius:10px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer;
+      font-family:inherit; -webkit-tap-highlight-color:transparent; white-space:nowrap;
+    }
+    .btn.primary { background:var(--gold); color:var(--bg); border-color:var(--gold); }
+    .btn:active { transform:scale(.97); }
+    .soon { font-size:10px; font-weight:700; color:var(--gold); background:rgba(240,165,0,.12);
+      border:1px solid rgba(240,165,0,.3); border-radius:8px; padding:3px 8px; }
+
+    /* ── STUDY ── */
+    #study { display:none; flex-direction:column; min-height:calc(100vh - 0px); }
+    #study.on { display:flex; }
+    .study-top { padding:14px 16px 4px; }
+    .progress-track { background:var(--surface); border-radius:8px; height:7px; overflow:hidden; }
+    .progress-fill { height:100%; background:linear-gradient(90deg,var(--gold-dk),var(--gold)); border-radius:8px; transition:width .3s ease; }
+    .progress-lbl { font-size:12px; color:var(--muted); margin-top:6px; text-align:center; }
+
+    .card-area { flex:1; display:flex; align-items:center; justify-content:center; padding:18px; }
+    .flip { width:100%; max-width:420px; height:62vh; max-height:480px; perspective:1400px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .flip-inner { position:relative; width:100%; height:100%; transition:transform .5s cubic-bezier(.4,.2,.2,1); transform-style:preserve-3d; }
+    .flip.flipped .flip-inner { transform:rotateY(180deg); }
+    .face {
+      position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+      border-radius:20px; border:1px solid var(--border); background:var(--surface);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      padding:26px 22px; text-align:center;
+    }
+    .face.front { background:linear-gradient(135deg,var(--surface2),var(--surface)); }
+    .face.back { transform:rotateY(180deg); justify-content:flex-start; overflow-y:auto; }
+    .face-tag { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:14px; }
+    .front-text { font-size:21px; font-weight:800; line-height:1.4; }
+    .back-text { font-size:16px; line-height:1.65; white-space:pre-wrap; text-align:left; width:100%; margin-top:6px; }
+    .hint { font-size:12px; color:var(--muted); margin-top:18px; }
+
+    .controls { padding:10px 16px max(18px, calc(18px + env(safe-area-inset-bottom))); display:flex; gap:10px; }
+    .controls .btn { flex:1; padding:14px; text-align:center; font-size:14px; }
+
+    .summary { display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:50px 30px; gap:6px; }
+    .summary.on { display:flex; }
+    .sum-emoji { font-size:64px; margin-bottom:8px; }
+    .sum-title { font-size:24px; font-weight:900; }
+    .sum-sub { font-size:14px; color:var(--muted); margin-bottom:22px; }
+
+    .toast {
+      position:fixed; top:14px; left:50%; z-index:50; transform:translateX(-50%) translateY(-160%);
+      background:linear-gradient(135deg,var(--gold),var(--gold-dk)); color:#0f0f1a;
+      border-radius:14px; padding:11px 18px; font-size:13px; font-weight:700;
+      box-shadow:0 8px 28px rgba(0,0,0,.45); transition:transform .4s cubic-bezier(.34,1.56,.64,1); max-width:90vw;
+    }
+    .toast.on { transform:translateX(-50%) translateY(0); }
+  </style>
+  <script src="prefs.js"></script>
+  <script src="flashcards-data.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <button class="back" id="backBtn" onclick="onBack()" aria-label="Voltar">‹</button>
+  <div>
+    <div class="h-title" id="hTitle">Flashcards de Estudo</div>
+    <div class="h-sub" id="hSub">Decks de fórmulas e conceitos</div>
+  </div>
+</header>
+
+<!-- LISTA DE DECKS -->
+<div class="list" id="list"></div>
+
+<!-- ESTUDO -->
+<div id="study">
+  <div class="study-top">
+    <div class="progress-track"><div class="progress-fill" id="pFill" style="width:0%"></div></div>
+    <div class="progress-lbl" id="pLbl">1 / 1</div>
+  </div>
+  <div class="card-area">
+    <div class="flip" id="flip" onclick="toggleFlip()">
+      <div class="flip-inner">
+        <div class="face front">
+          <div class="face-tag">Pergunta</div>
+          <div class="front-text" id="frontText">—</div>
+          <div class="hint">Toque para revelar</div>
+        </div>
+        <div class="face back">
+          <div class="face-tag">Resposta</div>
+          <div class="back-text" id="backText">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="btn" onclick="prevCard()">‹ Anterior</button>
+    <button class="btn primary" id="nextBtn" onclick="nextCard()">Próximo ›</button>
+  </div>
+</div>
+
+<!-- RESUMO -->
+<div class="summary" id="summary">
+  <div class="sum-emoji">🎓</div>
+  <div class="sum-title">Deck concluído!</div>
+  <div class="sum-sub" id="sumSub">Você passou por todos os cartões.</div>
+  <button class="btn primary" style="padding:14px 28px" onclick="restartDeck()">Estudar de novo</button>
+  <button class="btn" style="padding:14px 28px; margin-top:10px" onclick="onBack()">Voltar aos decks</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ls = {
+  get: k => { try { const r=localStorage.getItem(k); return r?JSON.parse(r):null; } catch(e){ return null; } },
+  set: (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch(e){} }
+};
+
+// volumes na ordem (para mostrar "em breve" nos sem deck)
+const VOL_META = [
+  ['vol1','Quantitative Methods','📊'], ['vol2','Economics','📈'],
+  ['vol3','Corporate Issuers','🏢'], ['vol4','Financial Statement Analysis','📋'],
+  ['vol5','Equity Investments','💹'], ['vol6','Fixed Income','🏦'],
+  ['vol7','Derivatives','⚙️'], ['vol8','Alternative Investments','💎'],
+  ['vol9','Portfolio Management','🎯'], ['vol10','Ethics & Professional Standards','⚖️'],
+];
+
+const DECKS = window.CFA_DECKS || {};
+
+let deck = null, order = [], idx = 0, flipped = false;
+
+// ── LISTA ──
+function renderList() {
+  const el = document.getElementById('list');
+  el.innerHTML = '';
+  VOL_META.forEach(([id, title, icon]) => {
+    const d = DECKS[id];
+    const has = d && d.cards && d.cards.length;
+    const row = document.createElement('div');
+    row.className = 'deck' + (has ? '' : ' locked');
+    row.innerHTML = `
+      <div class="deck-icon">${icon}</div>
+      <div class="deck-body">
+        <div class="deck-title">${title}</div>
+        <div class="deck-sub">${has ? d.cards.length + ' cartões' : 'Em breve'}</div>
+      </div>
+      <div class="deck-actions">
+        ${has
+          ? `<button class="btn" onclick="addToReview('${id}')">+ Revisão</button>
+             <button class="btn primary" onclick="startDeck('${id}')">Estudar</button>`
+          : `<span class="soon">EM BREVE</span>`}
+      </div>`;
+    el.appendChild(row);
+  });
+}
+
+// ── ESTUDO ──
+function startDeck(id) {
+  deck = DECKS[id];
+  order = deck.cards.map((_, i) => i);
+  idx = 0; flipped = false;
+  document.getElementById('hTitle').textContent = deck.title;
+  document.getElementById('hSub').textContent = 'Toque no cartão para virar';
+  document.getElementById('list').style.display = 'none';
+  document.getElementById('summary').classList.remove('on');
+  document.getElementById('study').classList.add('on');
+  showCard();
+}
+
+function showCard() {
+  flipped = false;
+  document.getElementById('flip').classList.remove('flipped');
+  const c = deck.cards[order[idx]];
+  document.getElementById('frontText').textContent = c.front;
+  document.getElementById('backText').textContent  = c.back;
+  document.getElementById('pFill').style.width = ((idx+1)/order.length*100) + '%';
+  document.getElementById('pLbl').textContent = `${idx+1} / ${order.length}`;
+  document.getElementById('nextBtn').textContent = (idx+1 >= order.length) ? 'Concluir ✓' : 'Próximo ›';
+}
+
+function toggleFlip() {
+  flipped = !flipped;
+  document.getElementById('flip').classList.toggle('flipped', flipped);
+}
+
+function nextCard() {
+  if (idx + 1 >= order.length) { finishDeck(); return; }
+  idx++; showCard();
+}
+function prevCard() {
+  if (idx === 0) return;
+  idx--; showCard();
+}
+
+function finishDeck() {
+  document.getElementById('study').classList.remove('on');
+  document.getElementById('sumSub').textContent = `${order.length} cartões revisados em ${deck.title}.`;
+  document.getElementById('summary').classList.add('on');
+}
+function restartDeck() {
+  document.getElementById('summary').classList.remove('on');
+  idx = 0; document.getElementById('study').classList.add('on'); showCard();
+}
+
+// ── ADICIONAR À REVISÃO DIÁRIA (SM-2) ──
+function addToReview(id) {
+  const d = DECKS[id];
+  if (!d) return;
+  const cards = ls.get('cfa_flashcards') || [];
+  const existing = new Set(cards.map(c => c.id));
+  let added = 0;
+  d.cards.forEach(c => {
+    const cardId = 'deck_' + id + '_' + c.id;
+    if (existing.has(cardId)) return;
+    cards.push({ id: cardId, front: c.front, back: c.back }); // sem nextReview = vence hoje
+    added++;
+  });
+  ls.set('cfa_flashcards', cards);
+  toast(added ? `${added} cartões adicionados à revisão diária! 🃏` : 'Esses cartões já estão na sua revisão.');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 3200);
+}
+
+// ── NAVEGAÇÃO ──
+function onBack() {
+  const studying = document.getElementById('study').classList.contains('on')
+    || document.getElementById('summary').classList.contains('on');
+  if (studying) {
+    document.getElementById('study').classList.remove('on');
+    document.getElementById('summary').classList.remove('on');
+    document.getElementById('list').style.display = 'flex';
+    document.getElementById('hTitle').textContent = 'Flashcards de Estudo';
+    document.getElementById('hSub').textContent = 'Decks de fórmulas e conceitos';
+  } else {
+    location.href = 'index.html';
+  }
+}
+
+renderList();
+</script>
+</body>
+</html>
